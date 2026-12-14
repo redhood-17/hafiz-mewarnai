@@ -52,7 +52,7 @@ aside h2{margin:0 0 6px;font-size:17px;font-weight:600}
 .tools button,.acts button{min-height:52px;border:3px solid var(--line);border-radius:16px;background:var(--paper);color:#2b1d0e;display:grid;justify-items:center;align-content:center;gap:2px;font-weight:600;font-size:15px;padding:6px}
 .tools button[aria-pressed=true]{background:var(--acc);color:#fff}
 .tools svg{width:24px;height:24px}
-.acts .ico{width:26px;height:26px}
+.acts .ico{width:24px;height:24px}
 .pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .pal button{aspect-ratio:1;min-height:40px;border-radius:50%;border:3px solid var(--line);padding:0}
 .pal button[aria-pressed=true]{box-shadow:0 0 0 4px var(--panel),0 0 0 7px var(--acc);transform:scale(1.05)}
@@ -62,7 +62,9 @@ aside h2{margin:0 0 6px;font-size:17px;font-weight:600}
 .size input{flex:1;accent-color:var(--acc);height:44px}
 #dot{width:44px;height:44px;flex:none;display:grid;place-items:center}
 #dot i{display:block;border-radius:50%;background:var(--ink)}
-.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.acts button{font-size:13px;line-height:1.15;text-align:center;padding:5px 2px;min-height:58px}
+.acts button:disabled{opacity:.4}
 .acts .go{background:#2a9d4f;color:#fff}
 .paper{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .stage{min-width:0;min-height:0}
@@ -80,7 +82,7 @@ aside h2{margin:0 0 6px;font-size:17px;font-weight:600}
  aside{order:2;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"tools acts size" "pal pal pal";gap:12px 14px;padding:12px 14px;align-items:center}
  aside h2{display:none}
  .g-tools{grid-area:tools}.g-pal{grid-area:pal}.g-size{grid-area:size}.acts{grid-area:acts}
- .tools{grid-template-columns:repeat(4,66px);gap:6px}.acts{grid-template-columns:repeat(3,74px)}
+ .tools{grid-template-columns:repeat(4,66px);gap:6px}.acts{grid-template-columns:repeat(4,62px)}
  .tools button,.acts button{font-size:13px;min-height:54px;padding:4px 2px}
  .tools svg{width:22px;height:22px}
  .pal{grid-template-columns:repeat(17,minmax(0,1fr));gap:6px;padding:6px}
@@ -112,7 +114,8 @@ aside h2{margin:0 0 6px;font-size:17px;font-weight:600}
       <div class="size"><input type="range" id="size" min="4" max="60" value="18" aria-label="Ukuran kuas"><span id="dot"><i></i></span></div>
     </div>
     <div class="acts">
-      <button id="undo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5L4 9l4.5 4.5"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11h-4"/></svg>Balik</button>
+      <button id="undo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5L4 9l4.5 4.5"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11h-4"/></svg>Undo</button>
+      <button id="redo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5L20 9l-4.5 4.5"/><path d="M19.5 9H10a5.5 5.5 0 0 0 0 11h4"/></svg>Redo</button>
       <button id="clear">Mulai lagi</button>
       <button id="done" class="go">Selesai!</button>
     </div>
@@ -531,23 +534,24 @@ M3.models.forEach(m=>PICS.push({n:m.n,d3:1,m}));
 
 const pc=document.getElementById('pc'),lc=document.getElementById('lc');
 const px=pc.getContext('2d',{willReadFrequently:true}),lx=lc.getContext('2d',{willReadFrequently:true});
-let curShade=null,cur=0,mask,tool='fill',color='#e63946',size=18,undo=[];
+let curShade=null,cur=0,mask,tool='fill',color='#e63946',size=18,undo=[],redo=[];
 const saved={};
 
 function drawPic(ctx,i,sc,lw){ctx.save();ctx.scale(sc,sc);ctx.lineWidth=lw*(PICS[i].lw||6)/6;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#1a1a1a';for(const d of PICS[i].p)ctx.stroke(new Path2D(d));ctx.restore()}
 
 function load(i){
   if(PICS[i].im&&!(PICS[i].im.complete&&PICS[i].im.naturalWidth)){PICS[i].im.addEventListener('load',()=>load(i),{once:true});return}
-  saved[cur]={img:px.getImageData(0,0,S,S),undo};
+  saved[cur]={img:px.getImageData(0,0,S,S),undo,redo};
   cur=i;lx.clearRect(0,0,S,S);curShade=null;
   if(PICS[i].m){const r=M3.get(PICS[i].m,1600);putA(lx,r.A,S)}else if(PICS[i].im)lx.drawImage(PICS[i].im,0,0,S,S);else drawPic(lx,i,2,6);
   const a=lx.getImageData(0,0,S,S).data,th=PICS[i].m?50:PICS[i].im?60:90;mask=new Uint8Array(S*S);
   for(let k=0;k<S*S;k++)mask[k]=a[k*4+3]>th?1:0;
   px.clearRect(0,0,S,S);
-  if(saved[i]){px.putImageData(saved[i].img,0,0);undo=saved[i].undo}else undo=[];
+  if(saved[i]){px.putImageData(saved[i].img,0,0);undo=saved[i].undo;redo=saved[i].redo||[]}else{undo=[];redo=[]}upd();
   document.querySelectorAll('#pics button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
 }
-const pushUndo=()=>{undo.push(px.getImageData(0,0,S,S));if(undo.length>15)undo.shift()};
+const pushUndo=()=>{undo.push(px.getImageData(0,0,S,S));if(undo.length>15)undo.shift();redo=[];upd()};
+function upd(){const u=document.getElementById('undo'),r=document.getElementById('redo');if(u)u.disabled=!undo.length;if(r)r.disabled=!redo.length}
 
 function putA(ctx,A,n){const im=ctx.createImageData(n,n);for(let k=0;k<n*n;k++){im.data[k*4]=im.data[k*4+1]=im.data[k*4+2]=26;im.data[k*4+3]=A[k]}ctx.putImageData(im,0,0)}
 function hex(h){const n=parseInt(h.slice(1),16);return[n>>16,n>>8&255,n&255]}
@@ -599,10 +603,11 @@ const sz=document.getElementById('size'),di=document.querySelector('#dot i');
 const dot=()=>{const v=Math.max(6,size*0.75);di.style.width=di.style.height=v+'px';di.style.background=color};
 sz.addEventListener('input',()=>{size=+sz.value;dot();if(tool==='fill')setTool('brush')});dot();
 
-const doUndo=()=>{const s=undo.pop();if(s)px.putImageData(s,0,0)};
-document.getElementById('undo').onclick=doUndo;
+const doUndo=()=>{const s=undo.pop();if(s){redo.push(px.getImageData(0,0,S,S));px.putImageData(s,0,0)}upd()};
+const doRedo=()=>{const s=redo.pop();if(s){undo.push(px.getImageData(0,0,S,S));px.putImageData(s,0,0)}upd()};
+document.getElementById('undo').onclick=doUndo;document.getElementById('redo').onclick=doRedo;upd();
 document.getElementById('clear').onclick=()=>{pushUndo();px.clearRect(0,0,S,S)};
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}if(e.key==='Escape')modal.classList.remove('on')});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();doRedo()}else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}if(e.key==='Escape')modal.classList.remove('on')});
 
 const modal=document.getElementById('modal');
 document.getElementById('done').onclick=()=>{
